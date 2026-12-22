@@ -39,6 +39,21 @@ class TestRstAudit(unittest.TestCase):
             self.assertGreater(cmp_res["metrics"]["new_findings_count"], 0)
             self.assertEqual(main(["compare", str(b), str(c), "--strict"]), 2)
 
+    def test_structural_module_counted(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = Path(tmp) / "probe.v"
+            stub.write_text(
+                "module threshold_probe(input clk,a,output y);\n"
+                "  buf u0(.A(a), .X(y));\n"
+                "endmodule\n",
+                encoding="utf-8",
+            )
+            res = audit_paths([stub])
+            self.assertEqual(res["status"], "pass")
+            self.assertEqual(res["metrics"]["modules_scanned"], 1)
+            self.assertEqual(res["metrics"]["seq_modules"], 0)
+            self.assertEqual(res["metrics"]["seq_blocks"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

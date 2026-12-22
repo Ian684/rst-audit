@@ -73,14 +73,16 @@ class SeqBlock:
     drivers: dict[str, set[str]]
 
 
-def _parse_files(paths: list[Path]) -> list[SeqBlock]:
+def _parse_files(paths: list[Path]) -> tuple[list[SeqBlock], list[str]]:
     blocks: list[SeqBlock] = []
+    all_modules: list[str] = []
     for path in paths:
         raw = path.read_text(encoding="utf-8", errors="replace")
         clean = strip_comments(raw)
         for mmod in _MODULE_RE.finditer(clean):
             mod_name = mmod.group(1)
             mod_body = mmod.group(2)
+            all_modules.append(mod_name)
             for mal in _ALWAYS_RE.finditer(mod_body):
                 sens = mal.group(2)
                 if "*" in sens:
@@ -144,7 +146,7 @@ def _parse_files(paths: list[Path]) -> list[SeqBlock]:
                         drivers=dict(drivers),
                     )
                 )
-    return blocks
+    return blocks, all_modules
 
 
 def _collect_verilog_files(targets: list[Path]) -> list[Path]:
@@ -163,7 +165,7 @@ def _collect_verilog_files(targets: list[Path]) -> list[Path]:
 
 def audit_paths(targets: list[Path], *, max_fanout: int = 32) -> dict[str, Any]:
     files = _collect_verilog_files(targets)
-    blocks = _parse_files(files)
+    blocks, all_modules = _parse_files(files)
     findings: list[dict[str, str]] = []
 
     by_mod: dict[str, list[SeqBlock]] = defaultdict(list)
@@ -304,7 +306,8 @@ def audit_paths(targets: list[Path], *, max_fanout: int = 32) -> dict[str, Any]:
         "inputs": {"files": [p.as_posix() for p in files], "max_fanout": max_fanout},
         "metrics": {
             "files_scanned": len(files),
-            "modules_scanned": len(by_mod),
+            "modules_scanned": len(set(all_modules)),
+            "seq_modules": len(by_mod),
             "seq_blocks": len(blocks),
             "reset_domains": sorted(fanout.keys()),
             "fanout_by_reset": dict(fanout),
